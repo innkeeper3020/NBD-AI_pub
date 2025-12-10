@@ -1,0 +1,159 @@
+x-common-env: &common-env
+  LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+  LLM_MODEL: ${LLM_MODEL:-qwen3:14b}
+  LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.6}
+  LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434}
+  EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-ollama}
+  EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bona/bge-m3-korean:latest}
+  EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://ollama:11434}
+  REDIS_HOST: ${REDIS_HOST:-redis}
+  REDIS_PORT: ${REDIS_PORT:-6379}
+  GEMINI_API_KEY: ${GEMINI_API_KEY}
+  LANGCHAIN_TRACING_V2: ${LANGCHAIN_TRACING_V2:-true}
+  LANGCHAIN_API_KEY: ${LANGCHAIN_API_KEY}
+  CLIENT_ID: ${CLIENT_ID}
+  CLIENT_SECRET: ${CLIENT_SECRET}
+  CHUNK_SIZE: ${CHUNK_SIZE:-200}
+  CHUNK_OVERLAP: ${CHUNK_OVERLAP:-20}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: api
+    image: nbd-api:latest
+    restart: unless-stopped
+    networks:
+      - nbd-network
+    volumes:
+      - nbd_data:/app/resource
+    environment:
+      <<: *common-env
+
+  web-service:
+    build:
+      context: .
+      dockerfile: web_service/Dockerfile
+    container_name: web-service
+    image: nbd-web-service:latest
+    restart: unless-stopped
+    networks:
+      - nbd-network
+
+  document-generator:
+    build:
+      context: .
+      dockerfile: document_generator/Dockerfile
+    container_name: document-generator
+    image: nbd-document-generator:latest
+    restart: unless-stopped
+    networks:
+      - nbd-network
+    volumes:
+      - nbd_data:/app/resource
+    environment:
+      <<: *common-env
+
+  dialog-extractor:
+    build:
+      context: .
+      dockerfile: dialog_extractor/Dockerfile
+    container_name: dialog-extractor
+    image: nbd-dialog-extractor:latest
+    restart: unless-stopped
+    networks:
+      - nbd-network
+    environment:
+      <<: *common-env
+
+  redis:
+    restart: unless-stopped
+    image: redis:latest
+    container_name: redis
+    volumes:
+      - nbd_redis_data:/data
+    networks:
+      - nbd-network
+    ports:
+      - "${REDIS_PORT}:${REDIS_PORT}"
+    command:
+      - /bin/sh
+      - -c
+      - redis-server --port ${REDIS_PORT}
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    environment:
+      - TUNNEL_ORIGIN_CERT=/etc/cloudflared/cert.pem
+
+    # command: tunnel login
+    # command: tunnel list
+    # command: tunnel delete tunnel-name
+    # command: tunnel create tunnel-name
+    # command: tunnel route dns list tunnel-name
+    # command: tunnel route dns delete tunnel-name domain-name
+    # command: tunnel route dns --help
+    # command: tunnel route dns --overwrite-dns tunnel-name domain-name
+    command: tunnel --config /etc/cloudflared/config.yml run
+    restart: unless-stopped
+    networks:
+      - nbd-network
+    volumes:
+      - cloudflared-config:/etc/cloudflared/
+      # - .cloudflared:/home/nonroot/.cloudflared/
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_ORIGINS=*
+      - CUDA_VISIBLE_DEVICES=0 # GPU 0번만 보이도록 강제
+    networks:
+      - nbd-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: [ '0' ] # GPU 0번 사용
+              capabilities: [ gpu ]
+
+networks:
+  nbd-network:
+    driver: bridge
+    external: false
+
+volumes:
+  nbd_data:
+    driver: local
+    driver_opts:
+      type: 'none'
+      o: bind
+      device: 'C:/nbd_data/resource'
+  cloudflared-config:
+    driver: local
+    driver_opts:
+      type: 'none'
+      o: bind
+      device: '.cloudflared'
+  ollama_data:
+    driver: local
+    driver_opts:
+      type: 'none'
+      o: bind
+      device: 'C:/ollama_data'
+  nbd_redis_data:

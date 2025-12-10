@@ -1,0 +1,32 @@
+# 리소스 디렉토리 (API와 공유)
+resource/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+
+# 환경변수
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 로그
+*.log
+
+# 그래프 시각화 이미지 (선택적으로 커밋 가능)
+graph_visualization.png
+
+# OS
+.DS_Store
+Thumbs.db
+

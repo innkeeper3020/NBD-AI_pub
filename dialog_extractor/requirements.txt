@@ -1,0 +1,28 @@
+
+# 웹 프레임워크
+fastapi==0.122.0
+uvicorn==0.38.0
+
+# 파일 처리
+aiofiles==25.1.0
+python-multipart==0.0.20
+Werkzeug==3.1.4
+
+
+# LangGraph
+langgraph==1.0.4
+
+
+# Google Generative AI (Gemini)
+google-generativeai==0.8.5
+
+
+# Redis & RQ
+redis==7.1.0
+rq==2.6.1
+
+# HTTP 클라이언트
+requests==2.32.5
+
+# 환경 변수
+python-dotenv==1.2.1
